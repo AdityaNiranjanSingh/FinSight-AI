@@ -1,0 +1,10 @@
+FINSIGHT AI — START HERE
+
+1) Extract this ZIP.
+2) Open the FinSight-AI folder in VS Code.
+3) Follow the Windows PowerShell setup in README.md.
+4) Keep the backend and frontend terminals running.
+5) Open the exact Vite Local URL printed in the frontend terminal.
+
+If the dashboard says API Offline, open http://127.0.0.1:8000/health first.
+The Vite /api proxy is already configured in this version.
