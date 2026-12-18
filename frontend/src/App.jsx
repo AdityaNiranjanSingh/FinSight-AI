@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowDownLeft, ArrowUpRight, Bell, ChartNoAxesCombined, CreditCard, LayoutDashboard, Wallet, Plus, Pencil, Trash2, X, RefreshCw, Search, Upload, Download, MessageCircle, Target, Menu, CheckCircle2, AlertCircle } from 'lucide-react';
 
-const API='/api';
+const API = 'https://finsight-ai-backend-9rav.onrender.com';
 const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(n||0));
 const today=()=>new Date().toISOString().slice(0,10);
 const thisMonth=()=>today().slice(0,7);
