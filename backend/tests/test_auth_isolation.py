@@ -142,9 +142,9 @@ def test_csv_import_and_clear_data_only_affect_current_user(client):
     bob = register(client, "csv-bob@example.com")
 
     csv_content = (
-        "Date,Description,Amount,Type,Category\\n"
-        "2026-12-01,Part-time work,2500,income,Work\\n"
-        "2026-12-02,Groceries,450,expense,Food\\n"
+        "Date,Description,Amount,Type,Category\n"
+        "2026-12-01,Part-time work,2500,income,Work\n"
+        "2026-12-02,Groceries,450,expense,Food\n"
     )
     imported = client.post(
         "/imports/csv",
