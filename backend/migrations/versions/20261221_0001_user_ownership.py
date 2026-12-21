@@ -42,8 +42,10 @@ def upgrade():
         if table_name not in tables:
             continue
         columns = {c["name"] for c in inspector.get_columns(table_name)}
-        if "owner_id" not in columns:
-            op.add_column(table_name, sa.Column("owner_id", sa.Integer(), nullable=True))
+        # Fresh installations already have owner_id and its FK/index from metadata.create_all.
+        if "owner_id" in columns:
+            continue
+        op.add_column(table_name, sa.Column("owner_id", sa.Integer(), nullable=True))
         table = sa.table(table_name, sa.column("owner_id", sa.Integer))
         bind.execute(table.update().where(table.c.owner_id.is_(None)).values(owner_id=legacy_id))
         op.alter_column(table_name, "owner_id", nullable=False)
