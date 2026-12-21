@@ -48,9 +48,12 @@ def upgrade():
         op.add_column(table_name, sa.Column("owner_id", sa.Integer(), nullable=True))
         table = sa.table(table_name, sa.column("owner_id", sa.Integer))
         bind.execute(table.update().where(table.c.owner_id.is_(None)).values(owner_id=legacy_id))
-        op.alter_column(table_name, "owner_id", nullable=False)
-        op.create_index(f"ix_{table_name}_owner_id", table_name, ["owner_id"], unique=False)
         with op.batch_alter_table(table_name) as batch:
+            batch.alter_column(
+                "owner_id",
+                existing_type=sa.Integer(),
+                nullable=False,
+            )
             batch.create_foreign_key(
                 f"fk_{table_name}_owner_id_users",
                 "users",
@@ -58,6 +61,7 @@ def upgrade():
                 ["id"],
                 ondelete="CASCADE",
             )
+        op.create_index(f"ix_{table_name}_owner_id", table_name, ["owner_id"], unique=False)
 
 def downgrade():
     bind = op.get_bind()
