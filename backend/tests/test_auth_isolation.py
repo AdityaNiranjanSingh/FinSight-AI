@@ -135,3 +135,29 @@ def test_login_and_current_user(client):
         "email": "login@example.com",
         "password": "incorrect-password",
     }).status_code == 401
+
+
+def test_csv_import_and_clear_data_only_affect_current_user(client):
+    alice = register(client, "csv-alice@example.com")
+    bob = register(client, "csv-bob@example.com")
+
+    csv_content = (
+        "Date,Description,Amount,Type,Category\\n"
+        "2026-12-01,Part-time work,2500,income,Work\\n"
+        "2026-12-02,Groceries,450,expense,Food\\n"
+    )
+    imported = client.post(
+        "/imports/csv",
+        files={"file": ("transactions.csv", csv_content, "text/csv")},
+        headers=auth(alice),
+    )
+    assert imported.status_code == 200, imported.text
+    assert imported.json()["imported"] == 2
+
+    assert len(client.get("/transactions", headers=auth(alice)).json()) == 2
+    assert client.get("/transactions", headers=auth(bob)).json() == []
+
+    cleared = client.delete("/data", headers=auth(alice))
+    assert cleared.status_code == 200
+    assert client.get("/transactions", headers=auth(alice)).json() == []
+    assert client.get("/transactions", headers=auth(bob)).json() == []
