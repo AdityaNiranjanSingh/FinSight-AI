@@ -65,8 +65,8 @@ def get_db():
         db.close()
 
 
-def tx_query(db, start_date=None, end_date=None):
-    q = db.query(Transaction)
+def tx_query(db, owner_id, start_date=None, end_date=None):
+    q = db.query(Transaction).filter(Transaction.owner_id == current_user.id, Transaction.owner_id == owner_id)
 
     if start_date:
         q = q.filter(Transaction.transaction_date >= start_date)
@@ -170,8 +170,9 @@ def list_transactions(
     category: Optional[str] = None,
     account_id: Optional[int] = None,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    q = tx_query(db, start_date, end_date)
+    q = tx_query(db, current_user.id, start_date, end_date)
 
     if direction:
         q = q.filter(Transaction.direction == direction)
@@ -180,7 +181,7 @@ def list_transactions(
         q = q.filter(Transaction.category == category)
 
     if account_id:
-        q = q.filter(Transaction.account_id == account_id)
+        q = q.filter(Transaction.account_id == account_id, Transaction.owner_id == current_user.id)
 
     return q.order_by(
         Transaction.transaction_date.desc(),
@@ -197,12 +198,12 @@ def create_transaction(
     payload: TransactionCreate,
     db: Session = Depends(get_db),
 ):
-    if payload.account_id and not db.query(Account).filter(
+    if payload.account_id and not db.query(Account).filter(Account.owner_id == current_user.id, 
         Account.id == payload.account_id
     ).first():
         raise HTTPException(404, "Account not found")
 
-    item = Transaction(**payload.model_dump())
+    item = Transaction(**payload.model_dump(), owner_id=current_user.id)
     db.add(item)
     db.commit()
     db.refresh(item)
@@ -327,7 +328,7 @@ def category_analytics(
 
 @app.get("/analytics/monthly")
 def monthly_analytics(db: Session = Depends(get_db)):
-    rows = db.query(Transaction).all()
+    rows = db.query(Transaction).filter(Transaction.owner_id == current_user.id).all()
 
     buckets = defaultdict(
         lambda: {
@@ -363,7 +364,7 @@ def recurring_insights(db: Session = Depends(get_db)):
     groups = defaultdict(list)
 
     rows = (
-        db.query(Transaction)
+        db.query(Transaction).filter(Transaction.owner_id == current_user.id)
         .filter(Transaction.direction == "expense")
         .order_by(Transaction.transaction_date)
         .all()
@@ -427,7 +428,7 @@ def anomaly_insights(db: Session = Depends(get_db)):
 
 @app.get("/insights/forecast")
 def forecast_insight(db: Session = Depends(get_db)):
-    data = monthly_analytics(db)
+    data = monthly_analytics(db, current_user)
     recent = data[-3:]
 
     if not recent:
@@ -462,7 +463,7 @@ def forecast_insight(db: Session = Depends(get_db)):
 
 @app.get("/accounts", response_model=list[AccountOut])
 def accounts(db: Session = Depends(get_db)):
-    return db.query(Account).order_by(Account.name).all()
+    return db.query(Account).filter(Account.owner_id == current_user.id).order_by(Account.name).all()
 
 
 @app.post(
@@ -474,7 +475,7 @@ def add_account(
     payload: AccountIn,
     db: Session = Depends(get_db),
 ):
-    item = Account(**payload.model_dump())
+    item = Account(**payload.model_dump(), owner_id=current_user.id)
     db.add(item)
     db.commit()
     db.refresh(item)
@@ -534,7 +535,7 @@ def list_budgets(
     month: Optional[str] = None,
     db: Session = Depends(get_db),
 ):
-    q = db.query(Budget)
+    q = db.query(Budget).filter(Budget.owner_id == current_user.id, Budget.owner_id == current_user.id)
 
     if month:
         get_month_range(month)
@@ -552,6 +553,7 @@ def list_budgets(
         spent = (
             db.query(Transaction.amount)
             .filter(
+                Transaction.owner_id == current_user.id,
                 Transaction.category == budget.category,
                 Transaction.direction == "expense",
                 Transaction.transaction_date >= month_start,
@@ -601,7 +603,7 @@ def save_budget(
     if item:
         item.limit_amount = payload.limit_amount
     else:
-        item = Budget(**payload.model_dump())
+        item = Budget(**payload.model_dump(), owner_id=current_user.id)
         db.add(item)
 
     db.commit()
