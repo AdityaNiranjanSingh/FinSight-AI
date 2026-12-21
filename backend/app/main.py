@@ -12,7 +12,9 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import Base, engine, SessionLocal
-from app.models import Transaction, Account, Budget
+from app.core.auth import get_current_user
+from app.core.security import hash_password, verify_password, create_access_token
+from app.models import User, Transaction, Account, Budget
 from app.schemas import (
     TransactionCreate,
     TransactionUpdate,
@@ -22,6 +24,10 @@ from app.schemas import (
     AccountOut,
     BudgetIn,
     BudgetOut,
+    RegisterIn,
+    LoginIn,
+    TokenOut,
+    UserOut,
 )
 
 
@@ -93,6 +99,45 @@ def get_month_range(month: str):
             status_code=400,
             detail="Month must be in YYYY-MM format",
         )
+
+
+# ---------------- AUTHENTICATION ----------------
+
+@app.post("/auth/register", response_model=TokenOut, status_code=201)
+def register(payload: RegisterIn, db: Session = Depends(get_db)):
+    email = payload.email.strip().lower()
+    existing = db.query(User).filter(User.email == email).first()
+    if existing:
+        raise HTTPException(status_code=409, detail="An account with this email already exists")
+    user = User(
+        name=payload.name.strip(),
+        email=email,
+        hashed_password=hash_password(payload.password),
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    token = create_access_token(str(user.id))
+    return TokenOut(access_token=token, user=UserOut(id=user.id, name=user.name, email=user.email))
+
+
+@app.post("/auth/login", response_model=TokenOut)
+def login(payload: LoginIn, db: Session = Depends(get_db)):
+    email = payload.email.strip().lower()
+    user = db.query(User).filter(User.email == email).first()
+    if user is None or not verify_password(payload.password, user.hashed_password):
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    token = create_access_token(str(user.id))
+    return TokenOut(access_token=token, user=UserOut(id=user.id, name=user.name, email=user.email))
+
+
+@app.get("/auth/me", response_model=UserOut)
+def current_user_profile(current_user: User = Depends(get_current_user)):
+    return UserOut(id=current_user.id, name=current_user.name, email=current_user.email)
 
 
 @app.get("/")
