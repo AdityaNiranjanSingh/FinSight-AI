@@ -1,88 +1,99 @@
 # FinSight AI — Personal Finance Intelligence Platform
 
-A local full-stack personal finance workspace built with React + Vite, FastAPI and SQLite.
+FinSight AI is a multi-user personal finance dashboard built with React, Vite, FastAPI, SQLAlchemy and PostgreSQL (SQLite is supported for local development).
 
-## Included features
+## Features
 
-- Overview dashboard with income, expenses, net cash flow and transaction count.
-- Transaction ledger: add, list, search, filter, edit and delete records.
-- Transaction types: income, expense, transfer and refund. Transfers are excluded from income/expense totals; refunds remain separately labelled.
-- Monthly cash-flow analytics and category-wise expense breakdown.
-- Monthly category budgets with actual spending, remaining amount and progress.
-- Account labels (cash, savings, current, wallet, card, etc.) and optional transaction-account linking.
-- CSV statement import with validation and skipped-row reporting.
-- CSV export of transaction records.
-- Rule-based finance assistant for questions about recorded income, expenses and net cash flow.
-- SQLite persistence; the database is stored at `backend/finsight.db` regardless of the terminal's current directory.
-- Vite `/api` proxy to FastAPI to avoid the browser `Failed to fetch` / local CORS-origin mismatch shown in the previous screenshot.
+- Email/password registration, login and logout.
+- Argon2 password hashing and short-lived JWT access tokens.
+- User-scoped transactions, accounts, budgets, analytics, imports, exports and assistant queries.
+- Transaction creation, editing, deletion, filtering and date-range queries.
+- Income/expense summaries, monthly cash-flow trends and category breakdowns.
+- Monthly category budgets with spending and remaining-limit calculations.
+- Recurring-payment and unusually-large-expense indicators.
+- A simple historical spending baseline (not a guarantee or financial recommendation).
+- CSV import with row validation and CSV export.
+- GitHub Actions checks for backend tests and frontend production build.
 
-## Requirements
+The assistant currently uses deterministic calculations over the signed-in user's own records. It is not an LLM integration and does not connect to banks, initiate payments or provide investment advice.
 
-- Python 3.10 or newer
-- Node.js 18 or newer (Node 20 LTS recommended)
-- npm
+## Repository layout
 
-## Run on Windows (PowerShell)
+- `backend/`: FastAPI application, SQLAlchemy models, Alembic migration and tests.
+- `frontend/`: React/Vite user interface.
+- `.github/workflows/ci.yml`: backend test and frontend build workflow.
 
-Extract the ZIP. Open the extracted `FinSight-AI` folder in VS Code.
+## Local development
 
-### 1. Backend — first terminal
+### Backend
 
-```powershell
+From the repository root:
+
+```bash
 cd backend
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
+python -m venv .venv
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-python -m app.init_db
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-If PowerShell blocks activation, run this once in that terminal and activate again:
+Without `DATABASE_URL`, the backend uses a local SQLite database at `backend/finsight.db`. Apply schema migrations before using an existing database:
 
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
+```bash
+alembic upgrade head
 ```
 
-Check the backend at http://127.0.0.1:8000/health and API docs at http://127.0.0.1:8000/docs.
+### Frontend
 
-### 2. Frontend — second terminal
+In another terminal:
 
-```powershell
+```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Open the exact Local URL printed by Vite (normally http://127.0.0.1:5173).
+Open the local URL printed by Vite. The production frontend uses the configured Render API URL in `frontend/src/App.jsx`.
 
-**Keep both terminal windows running.** The backend serves `/api` requests through the Vite proxy. Do not open `App.jsx` directly or use a `file://` URL.
+## Environment variables
 
-## CSV import format
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | SQLAlchemy database URL. PostgreSQL is recommended for deployment; omit for local SQLite. |
+| `JWT_SECRET_KEY` | Required in production. Use a long, randomly generated secret and store it only in the hosting provider's environment settings. |
+| `APP_ENV` | Set to `production` in production so startup fails if `JWT_SECRET_KEY` is missing. |
+| `ACCESS_TOKEN_MINUTES` | Optional access-token lifetime; defaults to 30 minutes. |
+
+Never commit secrets or real financial information to the repository.
+
+## Database migration and existing records
+
+The ownership migration creates a locked legacy owner and assigns existing account, transaction and budget rows to it. Those records are not automatically exposed to newly registered users. Review and back up the production database before applying any migration. Run `alembic upgrade head` once against the intended database before deploying the new API code.
+
+For a fresh database, the migration creates the application tables. For an existing database, the migration adds ownership fields and preserves the old records under the legacy owner.
+
+## CSV import
 
 Required headers (case-insensitive): `Date`, `Description`, `Amount`.
 Optional headers: `Type`, `Category`.
 
-Example:
-
 ```csv
 Date,Description,Amount,Type,Category
 2026-12-01,Monthly salary,45000,income,Salary
-2026-12-02,Groceries,1250,expense,Food & dining
+2026-12-02,Groceries,1250,expense,Food
 ```
 
-Dates must be `YYYY-MM-DD`. CSV uploads are limited to 5 MB. Always review imported records after upload.
+Dates must use `YYYY-MM-DD`. Uploads are limited to 5 MB. Review imported rows after upload.
 
-## Data and privacy
+## Security notes
 
-This is a local single-workspace development application. It does not connect to banks, initiate payments, or provide investment advice. The assistant is deterministic and only summarizes local records; it is not an LLM integration. Authentication, multi-user isolation, encrypted cloud storage, OCR/PDF statement parsing, automatic bank connections, and production deployment hardening are not included. Do not expose this local app to the public internet or enter real financial credentials. Use synthetic/demo data until authentication and security controls are added.
+- All personal-data API routes require a valid bearer token.
+- Transaction, account and budget queries are scoped to the authenticated user.
+- A user cannot attach a transaction to another user's account.
+- Passwords are stored as Argon2 hashes, never as plaintext.
+- Use HTTPS in production and keep `JWT_SECRET_KEY` private.
+- Use synthetic data during development and testing.
+- Do not enter bank passwords, card PINs or other banking credentials.
 
-The SQLite database is created automatically in `backend/finsight.db`. Back it up before replacing the project folder. To reset all records, use the API `DELETE /data` from the local docs page or remove the database while the backend is stopped.
-
-## Troubleshooting
-
-- **API Offline / Failed to fetch:** confirm the backend terminal says `Application startup complete`; open http://127.0.0.1:8000/health. Restart Vite after changing `vite.config.js`.
-- **Port 8000 is occupied:** stop the other process or change the Uvicorn port and the Vite proxy target together.
-- **PowerShell activation error:** use the execution-policy command above.
-- **npm install error:** install Node.js LTS, close/reopen terminal, then run `npm install` again.
+The current assistant is a basic data-summary feature, not a substitute for professional financial guidance.
