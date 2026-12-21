@@ -3,6 +3,9 @@ from alembic import op
 import sqlalchemy as sa
 import secrets
 
+from app.core.database import Base
+import app.models  # noqa: F401
+
 revision = "20261221_0001"
 down_revision = None
 branch_labels = None
@@ -26,6 +29,10 @@ def upgrade():
         user_columns = {c["name"] for c in inspector.get_columns("users")}
         if "hashed_password" not in user_columns:
             op.add_column("users", sa.Column("hashed_password", sa.String(255), nullable=True))
+    # Create any missing application tables for a fresh installation; existing tables are left intact.
+    Base.metadata.create_all(bind=bind)
+    inspector = sa.inspect(bind)
+    tables = set(inspector.get_table_names())
     user_table = sa.table("users", sa.column("id", sa.Integer), sa.column("name", sa.String), sa.column("email", sa.String), sa.column("hashed_password", sa.String))
     legacy_id = bind.execute(sa.select(user_table.c.id).where(user_table.c.email == "legacy-data@finsight.invalid")).scalar()
     if legacy_id is None:
