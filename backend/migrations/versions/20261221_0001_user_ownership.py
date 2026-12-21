@@ -41,7 +41,14 @@ def upgrade():
         bind.execute(table.update().where(table.c.owner_id.is_(None)).values(owner_id=legacy_id))
         op.alter_column(table_name, "owner_id", nullable=False)
         op.create_index(f"ix_{table_name}_owner_id", table_name, ["owner_id"], unique=False)
-        op.create_foreign_key(f"fk_{table_name}_owner_id_users", table_name, "users", ["owner_id"], ["id"], ondelete="CASCADE")
+        with op.batch_alter_table(table_name) as batch:
+            batch.create_foreign_key(
+                f"fk_{table_name}_owner_id_users",
+                "users",
+                ["owner_id"],
+                ["id"],
+                ondelete="CASCADE",
+            )
 
 def downgrade():
     bind = op.get_bind()
@@ -49,9 +56,10 @@ def downgrade():
     for table_name in ("budgets", "transactions", "accounts"):
         if table_name not in inspector.get_table_names():
             continue
-        op.drop_constraint(f"fk_{table_name}_owner_id_users", table_name, type_="foreignkey")
+        with op.batch_alter_table(table_name) as batch:
+            batch.drop_constraint(f"fk_{table_name}_owner_id_users", type_="foreignkey")
+            batch.drop_column("owner_id")
         op.drop_index(f"ix_{table_name}_owner_id", table_name=table_name)
-        op.drop_column(table_name, "owner_id")
     if "users" in inspector.get_table_names():
         columns = {c["name"] for c in inspector.get_columns("users")}
         if "hashed_password" in columns:
