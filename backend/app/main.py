@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.core.database import engine, SessionLocal
+from app.core.database import engine, get_db
 from app.core.auth import get_current_user
 from app.core.security import hash_password, verify_password, create_access_token
 from app.models import User, Transaction, Account, Budget
@@ -31,13 +31,6 @@ app.add_middleware(
     allow_credentials=True, allow_methods=["*"], allow_headers=["*"],
 )
 
-
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
 
 
 def owned_transactions(db: Session, user: User):
