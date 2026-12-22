@@ -17,10 +17,28 @@ FinSight AI is a multi-user personal finance dashboard built with React, Vite, F
 
 The assistant currently uses deterministic calculations over the signed-in user's own records. It is not an LLM integration and does not connect to banks, initiate payments or provide investment advice.
 
+## Screenshots
+
+### Dashboard
+![FinSight AI dashboard](screenshots/overview.webp)
+
+### Transactions
+![FinSight AI transactions](screenshots/transactions.webp)
+
+### Analytics
+![FinSight AI analytics](screenshots/analytics.webp)
+
+### Budgets
+![FinSight AI budgets](screenshots/budgets.webp)
+
+### Finance Assistant
+![FinSight AI finance assistant](screenshots/finance-assistant.webp)
+
 ## Repository layout
 
 - `backend/`: FastAPI application, SQLAlchemy models, Alembic migration and tests.
 - `frontend/`: React/Vite user interface.
+- `screenshots/`: application screenshots used in this README.
 - `.github/workflows/ci.yml`: backend test and frontend build workflow.
 
 ## Local development
@@ -32,7 +50,7 @@ From the repository root:
 ```bash
 cd backend
 python -m venv .venv
-# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+# Windows PowerShell: .\\.venv\\Scripts\\Activate.ps1
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
